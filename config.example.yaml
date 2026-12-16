@@ -1,0 +1,104 @@
+# Bu faylni config.yaml nomi bilan nusxalang va o'z ma'lumotlaringizni yozing.
+# config.yaml git ga tushmaydi (parol saqlanadi).
+
+cameras:
+  - name: kamera_1
+    ip: 192.168.1.64        # SADP dasturi orqali topiladi (raqamlar oldiga 0 yozmang)
+    port: 554               # RTSP porti (8000 emas!)
+    user: admin
+    password: "PAROL"
+    channel: 101            # 101 = asosiy oqim (1080p), 102 = kichik oqim
+  # - name: kirish_2
+  #   ip: 192.168.1.65
+  #   port: 554
+  #   user: admin
+  #   password: "PAROL"
+  #   channel: 101
+  # Sinf kamerasi (roles.py uchun). teacher_zone - doska / o'qituvchi stoli atrofi,
+  # kadrga nisbatan 0..1 nuqtalar; `roles.py --show` oynasida sichqoncha bilan bosib olinadi.
+  # - name: 7-sinf
+  #   ip: 192.168.1.66
+  #   port: 554
+  #   user: admin
+  #   password: "PAROL"
+  #   channel: 101
+  #   teacher_zone: [[0.05, 0.10], [0.60, 0.10], [0.60, 0.45], [0.05, 0.45]]
+  #   schedule: A           # pastdagi schedules dan qaysi jadval (yozilmasa rol doim yig'iladi)
+
+# Qo'ng'iroqlar jadvali (roles.py): rol faqat dars vaqtida yig'iladi, tanaffusda - yo'q.
+schedules:                  # NAMUNA - o'z maktabingiz qo'ng'iroqlarini yozing
+  A:
+    1-soat: "08:00-08:45"
+    2-soat: "08:55-09:40"
+    3-soat: "09:50-10:35"
+    4-soat: "10:45-11:30"
+    5-soat: "11:40-12:25"
+    6-soat: "12:35-13:20"
+
+detector:
+  model: yolo11n.pt         # birinchi ishga tushganda o'zi yuklab olinadi
+  imgsz: 640
+  conf: 0.5
+  device: cpu
+
+collect:
+  out_dir: dataset/raw
+  save_every_sec: 2.0       # bitta odamdan necha soniyada bir rasm olinadi
+  max_per_person: 5         # bitta odamdan eng ko'pi bilan nechta rasm
+  min_box_height: 250       # shundan kichik (uzoqdagi) odamlar saqlanmaydi, piksel
+  padding: 0.08             # ramkani biroz kengaytirib kesish
+
+monitor:
+  imgsz: 1280               # katta = uzoqdagi odamni yaxshi topadi
+  conf: 0.35
+  device: xpu               # xpu = Intel GPU (OpenVINO), cpu = protsessor (sekin, 640 qiling)
+  min_box_height: 150       # forma shu balandlikdan tekshiriladi, piksel (~11 m)
+  near_min_height: 300      # shundan katta odam 'yaqin' (~5-6 m); yaqin kadrlar bo'lsa qaror faqat ulardan
+  far_wait_sec: 8           # uzoqdagi odam yaqinlashishini shuncha soniya kutamiz
+  check_every_sec: 0.3      # bitta odamni necha soniyada bir tekshirish
+  votes: 3                  # nechta kadr natijasi o'rtachalanib qaror chiqariladi
+  send: all                 # all = hammasini yuborish, violations = faqat formasizlarni
+  padding: 0.08
+  max_occlusion: 0.25       # boshqa odam shuncha qismini to'sib tursa, kadr tashlab yuboriladi
+  repeat_minutes: 30        # bitta odam shuncha daqiqadan keyin qayta yuboriladi
+  same_person_similarity: 0.95  # tashqi ko'rinish o'xshashligi: shundan yuqori = o'sha odam
+  seg_model: yolo11n-seg.pt # odamni olomondan ajratish (segmentatsiya)
+  pose_model: yolo11n-pose.pt # odam old tomoni bilan turganini aniqlash (orqasi bilan - tekshirilmaydi)
+  min_aspect: 1.3           # ramka bo'yi enidan shuncha marta katta bo'lsin (tik turgan odam)
+  short_same_similarity: 0.85  # 90 soniya ichida shunchalik o'xshash odam - o'sha odam (ID almashgan)
+
+roles:                      # roles.py - sinov rejimi: o'qituvchi / o'quvchini ajratish
+  sample_sec: 0.5           # har bir odam necha soniyada bir marta baholanadi
+  min_observe_sec: 60       # shuncha kuzatilmaguncha rol berilmaydi
+  teacher_score: 0.6        # ball shundan yuqori = o'qituvchi
+  student_score: 0.4        # ball shundan past = o'quvchi (orasi - noaniq)
+  lesson_skip_start_min: 3  # dars boshidagi shuncha daqiqa hisobga olinmaydi (hamma joyiga o'tirguncha)
+  lesson_skip_end_min: 1    # dars oxiridagi shuncha daqiqa hisobga olinmaydi
+  # --telegram: o'quvchi formasi = ustki kiyim (ko'ylak/jemper) oq, hijob bo'lsa u ham oq
+  student_report_sec: 120   # o'quvchi shuncha kuzatilgach tekshiriladi
+  white_yes: 0.60           # ustki kiyimning oq qismi shundan ko'p - forma bor
+  white_no: 0.25            # shundan kam - forma yo'q; orasi shubhali, botga yuborilmaydi
+  zone_teacher: 0.7        # vaqtining shuncha qismini zonada o'tkazgan odam - boshqa belgilarga qaramay o'qituvchi
+  min_box_height: 60        # shundan kichik (juda uzoq) odamlar hisobga olinmaydi, piksel
+  max_box_area: 0.25        # kadrning shuncha qismidan katta ramka - odam emas (parda, eshik), tashlanadi
+  alone_distance: 2.0      # eng yaqin odam o'z ramkasi enidan shuncha marta uzoqda bo'lsa - yolg'iz
+  weights: {zona: 0.45, tik: 0.25, teskari: 0.20, yolgiz: 0.10}  # belgilar og'irligi (zona berilmasa qolganlari bo'yicha)
+
+checker:
+  reference_dir: reference  # namunalar: reference/forma, reference/formasiz
+  threshold: 0.5            # 0.5 dan yuqori = bor. Ko'p xato "bor" chiqsa oshiring (0.6)
+  shirt_color_min: 0.6      # ko'ylak qismining kamida shuncha qismi oq/qora bo'lishi kerak
+  clip_model: ViT-B-32
+  clip_pretrained: laion2b_s34b_b79k
+  device: cpu
+
+telegram:
+  token: ""                 # @BotFather bergan token, masalan "123456:ABC-DEF..."
+  chat_id: []               # rasmlar FAQAT shu chatlarga boradi, masalan [123456789]. Bo'sh - hech kimga
+
+hisobot:                    # roles.py --telegram: qoidabuzarlik maktab hisoboti shaklida yuboriladi
+  tag: "#Maktab"
+  filial: ""                # maktab / filial nomi
+  oquvchi_formasiz:
+    toifa: "Belgilangan kiyimda emas"
+    izoh: "Kamera kuzatuvi davomida o‘quvchi rasmiy maktab kiyimida emasligi aniqlandi."

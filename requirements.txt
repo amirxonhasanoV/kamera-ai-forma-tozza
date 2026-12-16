@@ -1,0 +1,8 @@
+ultralytics>=8.3.0
+opencv-python>=4.10
+pyyaml>=6.0
+lap>=0.5.12
+open_clip_torch>=2.24
+requests>=2.31
+pillow-heif>=0.16
+openvino>=2025.0
